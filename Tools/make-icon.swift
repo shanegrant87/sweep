@@ -54,9 +54,9 @@ bubble(52, 66, 28, highlight: true)
 bubble(86, 42, 16, highlight: true)
 bubble(85, 88, 10, highlight: false)
 
-sparkle(26, 26, 11, 0xAFA9EC)
-sparkle(104, 70, 7, 0xAFA9EC)
-sparkle(42, 104, 4.5, 0x7F77DD)
+sparkle(26, 26, 11, 0xD6E8FA)
+sparkle(104, 70, 7, 0xD6E8FA)
+sparkle(42, 104, 4.5, 0xB5D4F4)
 
 let image = ctx.makeImage()!
 let rep = NSBitmapImageRep(cgImage: image)
