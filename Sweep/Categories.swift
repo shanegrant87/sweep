@@ -1,24 +1,70 @@
 import Foundation
 
+enum CategoryGroup: String, CaseIterable, Sendable {
+    case safe
+    case review
+
+    var title: String {
+        switch self {
+        case .safe: "Safe to clean"
+        case .review: "Review first"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .safe: "Apps rebuild these on their own."
+        case .review: "Nothing is picked for you. Open a row to choose files."
+        }
+    }
+}
+
 /// The kinds of clutter Sweep knows how to find.
 enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
+    // Safe
     case caches
     case logs
     case derivedData
+    case deviceSupport
     case simulators
-    case oldDownloads
+    case developerCaches
+    case videoCaches
+    case mailDownloads
     case trash
+    // Review first
+    case largeFiles
+    case oldDownloads
+    case installers
+    case iphoneBackups
+    case duplicates
+    case unusedApps
 
     var id: String { rawValue }
+
+    var group: CategoryGroup {
+        switch self {
+        case .largeFiles, .oldDownloads, .installers, .iphoneBackups, .duplicates, .unusedApps: .review
+        default: .safe
+        }
+    }
 
     var title: String {
         switch self {
         case .caches: "User caches"
         case .logs: "Logs"
         case .derivedData: "Xcode derived data"
+        case .deviceSupport: "Xcode device support"
         case .simulators: "iOS simulators (unused)"
-        case .oldDownloads: "Old downloads"
+        case .developerCaches: "Developer caches"
+        case .videoCaches: "Video app caches"
+        case .mailDownloads: "Mail attachments"
         case .trash: "Trash"
+        case .largeFiles: "Large files"
+        case .oldDownloads: "Old downloads"
+        case .installers: "Installers"
+        case .iphoneBackups: "iPhone and iPad backups"
+        case .duplicates: "Duplicate files"
+        case .unusedApps: "Unused apps"
         }
     }
 
@@ -27,9 +73,18 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
         case .caches: "~/Library/Caches"
         case .logs: "~/Library/Logs"
         case .derivedData: "~/Library/Developer/Xcode/DerivedData"
+        case .deviceSupport: "Debug symbols copied from connected devices"
         case .simulators: "Simulators for runtimes no longer installed"
-        case .oldDownloads: "Downloads, added more than \(Scanner.oldDownloadDays) days ago"
+        case .developerCaches: "npm, Homebrew, CocoaPods, Yarn, pip, and Gradle"
+        case .videoCaches: "Premiere, After Effects, and DaVinci Resolve"
+        case .mailDownloads: "Copies Mail saves when you open an attachment"
         case .trash: "~/.Trash, deleted for good"
+        case .largeFiles: "Files over 1 GB in your home folder"
+        case .oldDownloads: "Downloads added more than \(Scanner.oldDownloadDays) days ago"
+        case .installers: "Disk images and packages in Downloads and Desktop"
+        case .iphoneBackups: "Local device backups made by Finder"
+        case .duplicates: "Extra copies of files over 1 MB, keeping the oldest"
+        case .unusedApps: "Apps not opened in \(Scanner.unusedAppDays / 30) months"
         }
     }
 
@@ -38,40 +93,71 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
         case .caches: "cylinder.split.1x2"
         case .logs: "doc.text"
         case .derivedData: "hammer"
+        case .deviceSupport: "cable.connector"
         case .simulators: "iphone"
-        case .oldDownloads: "arrow.down.circle"
+        case .developerCaches: "shippingbox"
+        case .videoCaches: "film.stack"
+        case .mailDownloads: "paperclip"
         case .trash: "trash"
+        case .largeFiles: "externaldrive"
+        case .oldDownloads: "arrow.down.circle"
+        case .installers: "opticaldiscdrive"
+        case .iphoneBackups: "iphone.gen3.radiowaves.left.and.right"
+        case .duplicates: "doc.on.doc"
+        case .unusedApps: "app.dashed"
         }
     }
 
-    /// Riskier categories start unchecked.
-    var selectedByDefault: Bool {
-        switch self {
-        case .simulators, .oldDownloads: false
-        default: true
-        }
-    }
+    /// Safe categories start fully checked; review categories start empty.
+    var selectedByDefault: Bool { group == .safe }
 
     /// Trash items can't be moved to the Trash, so they're removed outright.
     var deletesPermanently: Bool { self == .trash }
 
-    /// The folder to reveal in Finder for this category.
-    var folder: URL {
+    /// Folders this category reads. The first one is revealed in Finder.
+    var folders: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
+        let lib = home.appending(path: "Library")
         switch self {
-        case .caches: return home.appending(path: "Library/Caches")
-        case .logs: return home.appending(path: "Library/Logs")
-        case .derivedData: return home.appending(path: "Library/Developer/Xcode/DerivedData")
-        case .simulators: return home.appending(path: "Library/Developer/CoreSimulator/Devices")
-        case .oldDownloads: return home.appending(path: "Downloads")
-        case .trash: return home.appending(path: ".Trash")
+        case .caches: return [lib.appending(path: "Caches")]
+        case .logs: return [lib.appending(path: "Logs")]
+        case .derivedData: return [lib.appending(path: "Developer/Xcode/DerivedData")]
+        case .deviceSupport:
+            return ["iOS", "watchOS", "tvOS", "visionOS"].map {
+                lib.appending(path: "Developer/Xcode/\($0) DeviceSupport")
+            }
+        case .simulators: return [lib.appending(path: "Developer/CoreSimulator/Devices")]
+        case .developerCaches:
+            return Scanner.developerCacheNames.map { lib.appending(path: "Caches/\($0)") } + [
+                home.appending(path: ".npm/_cacache"),
+                home.appending(path: ".gradle/caches"),
+                lib.appending(path: "pnpm/store"),
+            ]
+        case .videoCaches:
+            return [
+                lib.appending(path: "Application Support/Adobe/Common/Media Cache Files"),
+                lib.appending(path: "Application Support/Adobe/Common/Peak Files"),
+                home.appending(path: "Movies/CacheClip"),
+            ]
+        case .mailDownloads: return [lib.appending(path: "Containers/com.apple.mail/Data/Library/Mail Downloads")]
+        case .trash: return [home.appending(path: ".Trash")]
+        case .largeFiles, .duplicates: return [home]
+        case .oldDownloads: return [home.appending(path: "Downloads")]
+        case .installers: return [home.appending(path: "Downloads"), home.appending(path: "Desktop")]
+        case .iphoneBackups: return [lib.appending(path: "Application Support/MobileSync/Backup")]
+        case .unusedApps: return [URL(filePath: "/Applications"), home.appending(path: "Applications")]
         }
     }
 }
 
-struct FoundItem: Sendable {
+struct FoundItem: Sendable, Identifiable, Hashable {
     let url: URL
     let size: Int64
+    var name: String? = nil
+    var note: String? = nil
+
+    var id: URL { url }
+    var displayName: String { name ?? url.lastPathComponent }
 }
 
 struct ScanResult: Sendable {

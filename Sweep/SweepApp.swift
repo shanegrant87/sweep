@@ -7,6 +7,6 @@ struct SweepApp: App {
             ContentView()
         }
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 600, height: 540)
+        .defaultSize(width: 680, height: 720)
     }
 }
