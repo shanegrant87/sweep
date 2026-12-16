@@ -36,3 +36,15 @@ open Sweep.xcodeproj
 ## App icon
 
 The icon is drawn in code. To change it, edit `Tools/make-icon.swift`, then run it and resize the output into `Sweep/Assets.xcassets/AppIcon.appiconset`.
+
+## Install
+
+Download the latest `Sweep-x.y.dmg` from [Releases](../../releases), open it, and drag Sweep to Applications. It's signed and notarized, so it opens without warnings.
+
+## Release a new version
+
+```bash
+Tools/release.sh 1.1
+```
+
+This archives, signs with Developer ID, notarizes with the Apple account signed in to Xcode, builds the DMG, and publishes a GitHub release.
