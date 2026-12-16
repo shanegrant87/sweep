@@ -267,6 +267,7 @@ enum Scanner {
     struct CleanOutcome: Sendable {
         var freed: Int64 = 0
         var failed = 0
+        var removed: [URL] = []
     }
 
     static func clean(_ items: [(item: FoundItem, permanent: Bool)]) -> CleanOutcome {
@@ -279,6 +280,7 @@ enum Scanner {
                     try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
                 }
                 outcome.freed += item.size
+                outcome.removed.append(item.url)
             } catch {
                 outcome.failed += 1
             }

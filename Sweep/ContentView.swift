@@ -36,15 +36,15 @@ struct ContentView: View {
             }
         } message: {
             Text(model.selectionIncludesTrash
-                 ? "\(model.selectedCount) items. Items already in the Trash will be deleted for good. Everything else goes to the Trash."
-                 : "\(model.selectedCount) items will go to the Trash, so you can undo until you empty it.")
+                 ? "\(itemCount). Items already in the Trash will be deleted for good. Everything else goes to the Trash."
+                 : "\(itemCount) will go to the Trash, so you can undo until you empty it.")
         }
     }
 
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.isCleaning ? "Cleaning" : model.isScanning ? "Scanning" : "Ready to clean")
+                Text(headline)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Text(model.selectedSize.formattedBytes)
@@ -71,9 +71,21 @@ struct ContentView: View {
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
-            .disabled(model.isScanning || model.isCleaning || model.selectedSize == 0)
+            .disabled(model.isCleaning || model.selectedSize == 0)
         }
         .padding(16)
+    }
+
+    private var itemCount: String {
+        model.selectedCount == 1 ? "1 item" : "\(model.selectedCount) items"
+    }
+
+    private var headline: String {
+        if model.isCleaning { return "Cleaning" }
+        if model.pendingCount > 0 {
+            return "Ready to clean, still scanning \(model.pendingCount) more"
+        }
+        return "Ready to clean"
     }
 
     private var footer: some View {

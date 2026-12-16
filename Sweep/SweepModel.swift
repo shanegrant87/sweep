@@ -14,6 +14,11 @@ final class SweepModel {
     var isCleaning = false
     var freeSpace: Int64 = 0
     var statusMessage: String?
+    /// Files removed since the last full scan. Scans still running filter them out.
+    private var removed: Set<URL> = []
+
+    /// Categories whose scan hasn't finished yet.
+    var pendingCount: Int { isScanning ? CleanupCategory.allCases.count - results.count : 0 }
 
     /// Every found item, once per URL.
     private var allItems: [URL: FoundItem] {
@@ -88,13 +93,16 @@ final class SweepModel {
         isScanning = true
         results = [:]
         selected = []
+        removed = []
         freeSpace = Scanner.freeSpace()
 
         await withTaskGroup(of: (CleanupCategory, ScanResult).self) { group in
             for category in CleanupCategory.allCases {
                 group.addTask { (category, Scanner.scan(category)) }
             }
-            for await (category, result) in group {
+            for await (category, found) in group {
+                var result = found
+                result.items.removeAll { removed.contains($0.url) }
                 results[category] = result
                 if category.selectedByDefault {
                     selected.formUnion(result.items.map(\.url))
@@ -115,11 +123,20 @@ final class SweepModel {
         let outcome = await Task.detached { Scanner.clean(work) }.value
         isCleaning = false
 
+        // Drop what was cleaned instead of rescanning everything. Scans still
+        // running keep going and skip these files when they report.
+        let cleaned = Set(outcome.removed)
+        removed.formUnion(cleaned)
+        selected.subtract(cleaned)
+        for category in results.keys {
+            results[category]?.items.removeAll { cleaned.contains($0.url) }
+        }
+        freeSpace = Scanner.freeSpace()
+
         var message = "Freed \(outcome.freed.formattedBytes)"
         if outcome.failed > 0 {
             message += ". Skipped \(outcome.failed) item\(outcome.failed == 1 ? "" : "s") that were in use or protected"
         }
-        await scan()
         statusMessage = message
     }
 }
