@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="Sweep icon">
+
 # Sweep
 
 A simple macOS cleanup app. Sweep scans for clutter and moves what you pick to the Trash, so you can undo until you empty it.
@@ -30,3 +32,7 @@ Requires Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 xcodegen generate
 open Sweep.xcodeproj
 ```
+
+## App icon
+
+The icon is drawn in code. To change it, edit `Tools/make-icon.swift`, then run it and resize the output into `Sweep/Assets.xcassets/AppIcon.appiconset`.

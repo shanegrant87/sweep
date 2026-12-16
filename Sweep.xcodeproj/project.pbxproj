@@ -11,12 +11,14 @@
 		0C9F1E0D82FB332B039DA4DB /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEAD302300A580418621FAFA /* ContentView.swift */; };
 		5352DCEC9FCBDE8D4CC83148 /* SweepModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44432808B349C5E0F21328AC /* SweepModel.swift */; };
 		8558CFA9261D936C131225D7 /* Categories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B77F6FB3A8233CDFC9DC92D /* Categories.swift */; };
+		C4172CF46383CBFBC8605C12 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3F955F878AD75F3AFC6AB44C /* Assets.xcassets */; };
 		EE69CBDE895ED1A94D1BC705 /* SweepApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2826987BA8B92D8C0EA1DB41 /* SweepApp.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		1E715F02C8E5279E2C7A6E15 /* Sweep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sweep.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2826987BA8B92D8C0EA1DB41 /* SweepApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SweepApp.swift; sourceTree = "<group>"; };
+		3F955F878AD75F3AFC6AB44C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		44432808B349C5E0F21328AC /* SweepModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SweepModel.swift; sourceTree = "<group>"; };
 		6AB4465DF372FFF333F285A8 /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
 		6B77F6FB3A8233CDFC9DC92D /* Categories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Categories.swift; sourceTree = "<group>"; };
@@ -43,6 +45,7 @@
 		FCFC2B5EE407465A6AAA977E /* Sweep */ = {
 			isa = PBXGroup;
 			children = (
+				3F955F878AD75F3AFC6AB44C /* Assets.xcassets */,
 				6B77F6FB3A8233CDFC9DC92D /* Categories.swift */,
 				EEAD302300A580418621FAFA /* ContentView.swift */,
 				6AB4465DF372FFF333F285A8 /* Scanner.swift */,
@@ -60,6 +63,7 @@
 			buildConfigurationList = 63C05DC3B3154716EB1958BB /* Build configuration list for PBXNativeTarget "Sweep" */;
 			buildPhases = (
 				612393840B724F368378D0AF /* Sources */,
+				8D1668B031E02F044FEE94CE /* Resources */,
 			);
 			buildRules = (
 			);
@@ -104,6 +108,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8D1668B031E02F044FEE94CE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C4172CF46383CBFBC8605C12 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		612393840B724F368378D0AF /* Sources */ = {
