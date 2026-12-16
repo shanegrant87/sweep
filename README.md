@@ -47,4 +47,6 @@ Download the latest `Sweep-x.y.dmg` from [Releases](../../releases), open it, an
 Tools/release.sh 1.1
 ```
 
+Sweep checks for updates on its own (and from Sweep > Check for Updates), using Sparkle and the `appcast.xml` attached to the latest release. Update files are signed with an EdDSA key kept in the login keychain under the account `sweep`. Back it up with `generate_keys --account sweep -x <file>`: without it, new versions can't be delivered as updates.
+
 This archives, signs with Developer ID, notarizes with the Apple account signed in to Xcode, builds the DMG, and publishes a GitHub release.

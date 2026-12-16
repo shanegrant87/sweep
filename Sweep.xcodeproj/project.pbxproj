@@ -10,6 +10,7 @@
 		0497DFB21F4F46EEA700E251 /* Scanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AB4465DF372FFF333F285A8 /* Scanner.swift */; };
 		0C9F1E0D82FB332B039DA4DB /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEAD302300A580418621FAFA /* ContentView.swift */; };
 		5352DCEC9FCBDE8D4CC83148 /* SweepModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44432808B349C5E0F21328AC /* SweepModel.swift */; };
+		7A2A7E4C7B39A791E78C2D0A /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A19703FE119A51581C4CB6EE /* Sparkle */; };
 		8558CFA9261D936C131225D7 /* Categories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B77F6FB3A8233CDFC9DC92D /* Categories.swift */; };
 		C4172CF46383CBFBC8605C12 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3F955F878AD75F3AFC6AB44C /* Assets.xcassets */; };
 		EE69CBDE895ED1A94D1BC705 /* SweepApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2826987BA8B92D8C0EA1DB41 /* SweepApp.swift */; };
@@ -20,10 +21,22 @@
 		2826987BA8B92D8C0EA1DB41 /* SweepApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SweepApp.swift; sourceTree = "<group>"; };
 		3F955F878AD75F3AFC6AB44C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		44432808B349C5E0F21328AC /* SweepModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SweepModel.swift; sourceTree = "<group>"; };
+		4F647B346ADC31929F026140 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		6AB4465DF372FFF333F285A8 /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
 		6B77F6FB3A8233CDFC9DC92D /* Categories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Categories.swift; sourceTree = "<group>"; };
 		EEAD302300A580418621FAFA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		427E34911CD824ED0D6D9805 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A2A7E4C7B39A791E78C2D0A /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		15A8F15A4730E1B41666382A = {
@@ -48,6 +61,7 @@
 				3F955F878AD75F3AFC6AB44C /* Assets.xcassets */,
 				6B77F6FB3A8233CDFC9DC92D /* Categories.swift */,
 				EEAD302300A580418621FAFA /* ContentView.swift */,
+				4F647B346ADC31929F026140 /* Info.plist */,
 				6AB4465DF372FFF333F285A8 /* Scanner.swift */,
 				2826987BA8B92D8C0EA1DB41 /* SweepApp.swift */,
 				44432808B349C5E0F21328AC /* SweepModel.swift */,
@@ -64,6 +78,7 @@
 			buildPhases = (
 				612393840B724F368378D0AF /* Sources */,
 				8D1668B031E02F044FEE94CE /* Resources */,
+				427E34911CD824ED0D6D9805 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -71,6 +86,7 @@
 			);
 			name = Sweep;
 			packageProductDependencies = (
+				A19703FE119A51581C4CB6EE /* Sparkle */,
 			);
 			productName = Sweep;
 			productReference = 1E715F02C8E5279E2C7A6E15 /* Sweep.app */;
@@ -100,6 +116,9 @@
 			);
 			mainGroup = 15A8F15A4730E1B41666382A;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7CAB16A680D2DF30CE104233 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 998FD1C8BAF561312301DCA7 /* Products */;
 			projectDirPath = "";
@@ -147,6 +166,7 @@
 				DEVELOPMENT_TEAM = 6GX42KFDSX;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Sweep/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Sweep;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -171,6 +191,7 @@
 				DEVELOPMENT_TEAM = 6GX42KFDSX;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Sweep/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Sweep;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -326,6 +347,25 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		7CAB16A680D2DF30CE104233 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A19703FE119A51581C4CB6EE /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7CAB16A680D2DF30CE104233 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A7E8E02F07F97E64774A4AF5 /* Project object */;
 }
