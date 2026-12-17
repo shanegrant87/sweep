@@ -1,8 +1,10 @@
+import AppKit
 import Sparkle
 import SwiftUI
 
 @main
 struct SweepApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     /// Checks GitHub releases for new versions. The feed URL and signing key
     /// live in Info.plist (SUFeedURL, SUPublicEDKey).
     private let updater = SPUStandardUpdaterController(
@@ -28,6 +30,21 @@ struct SweepApp: App {
                 Button("Full Disk Access…") { appState.reviewPermissions() }
             }
         }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Only one Sweep should run at a time: two copies could scan and clean
+    /// the same files at once. If another copy is already open, bring it to
+    /// the front and quit this one before it shows a window.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let me = ProcessInfo.processInfo.processIdentifier
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .filter { $0.processIdentifier != me && !$0.isTerminated }
+        guard let existing = others.first else { return }
+        existing.activate()
+        exit(0)
     }
 }
 
