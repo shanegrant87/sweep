@@ -23,9 +23,11 @@ struct PermissionView: View {
                 .frame(width: 44, height: 44)
                 .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
                 .padding(.bottom, 12)
+                .accessibilityHidden(true)
 
             Text("Give Sweep access in one step")
                 .font(.system(size: 20, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
             Text("Turning on Full Disk Access covers everything below at once, so macOS won't ask about each folder.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -34,11 +36,13 @@ struct PermissionView: View {
 
             ForEach(covers, id: \.text) { item in
                 HStack(spacing: 10) {
-                    Image(systemName: "checkmark").foregroundStyle(.green)
+                    Image(systemName: "checkmark").foregroundStyle(Color.successText)
                     Image(systemName: item.symbol).foregroundStyle(.secondary).frame(width: 18)
                     Text(item.text)
                 }
                 .padding(.vertical, 4)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.text)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -55,7 +59,7 @@ struct PermissionView: View {
 
             if granted {
                 Label("Access granted", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.successText)
             } else {
                 HStack(spacing: 10) {
                     Button("Open Settings", action: Access.openFullDiskAccessSettings)

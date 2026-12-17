@@ -44,7 +44,8 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
 
     var group: CategoryGroup {
         switch self {
-        case .largeFiles, .oldDownloads, .installers, .iphoneBackups, .duplicates, .unusedApps: .review
+        // The Trash is deleted for good, so it's never picked for you.
+        case .trash, .largeFiles, .oldDownloads, .installers, .iphoneBackups, .duplicates, .unusedApps: .review
         default: .safe
         }
     }
@@ -72,11 +73,11 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
 
     var detail: String {
         switch self {
-        case .caches: "~/Library/Caches"
+        case .caches: "~/Library/Caches, except Apple's own"
         case .logs: "~/Library/Logs"
         case .derivedData: "~/Library/Developer/Xcode/DerivedData"
         case .deviceSupport: "Debug symbols copied from connected devices"
-        case .simulators: "Simulators for runtimes no longer installed"
+        case .simulators: "Simulators for runtimes no longer installed, deleted for good"
         case .developerCaches: "npm, Homebrew, CocoaPods, Yarn, pip, and Gradle"
         case .browserCaches: "Chrome, Brave, Edge, Arc, Firefox, and Safari. You stay signed in."
         case .videoCaches: "Premiere, After Effects, and DaVinci Resolve"
@@ -115,8 +116,9 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
     /// Safe categories start fully checked; review categories start empty.
     var selectedByDefault: Bool { group == .safe }
 
-    /// Trash items can't be moved to the Trash, so they're removed outright.
-    var deletesPermanently: Bool { self == .trash }
+    /// Trash items can't be moved to the Trash, and simulators are removed
+    /// with Xcode's own tool, so both are deleted for good.
+    var deletesPermanently: Bool { self == .trash || self == .simulators }
 
     /// Folders this category reads. The first one is revealed in Finder.
     var folders: [URL] {
@@ -162,6 +164,8 @@ struct FoundItem: Sendable, Identifiable, Hashable {
     var note: String? = nil
     /// In a safe category, whether this item starts checked.
     var selectedByDefault = true
+    /// For a duplicate, the copy that's being kept.
+    var keeper: URL? = nil
 
     var id: URL { url }
     var displayName: String { name ?? url.lastPathComponent }

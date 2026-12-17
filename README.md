@@ -8,16 +8,16 @@ A simple macOS cleanup app. Sweep scans for clutter and moves what you pick to t
 
 **Safe to clean** (checked by default)
 
-- User caches, logs, and Xcode derived data
-- Xcode device support files and simulators for removed runtimes
+- User caches (except Apple's own), logs, and Xcode derived data
+- Xcode device support files, and simulators for removed runtimes (removed with `simctl`, deleted for good)
 - Developer caches: npm, Homebrew, CocoaPods, Yarn, pip, and Gradle
 - Browser caches: Chrome, Brave, Edge, Arc, Firefox, and Safari (sign-ins are kept; open browsers start unchecked)
 - Video app caches: Premiere, After Effects, and DaVinci Resolve
 - Mail attachment copies
-- The Trash (deleted for good, needs Full Disk Access)
 
 **Review first** (nothing picked, choose file by file)
 
+- The Trash (deleted for good, needs Full Disk Access)
 - Large files over 1 GB
 - Downloads added more than 90 days ago
 - Installers (.dmg, .pkg, .xip, .iso)

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct ContentView: View {
-    @State private var model = SweepModel()
+    let model: SweepModel
     @State private var confirming = false
 
     var body: some View {
@@ -10,11 +10,21 @@ struct ContentView: View {
             header
             Divider()
             ScrollView {
+                // Item rows sit directly in the lazy stack, so a row with
+                // thousands of files only draws what's on screen.
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     ForEach(CategoryGroup.allCases, id: \.self) { group in
                         Section {
                             ForEach(CleanupCategory.allCases.filter { $0.group == group }) { category in
-                                CategorySection(category: category, model: model)
+                                CategoryRow(category: category, model: model)
+                                if model.expanded.contains(category), let items = model.results[category]?.items {
+                                    ForEach(items) { item in
+                                        ItemRow(item: item, isSelected: model.isSelected(item)) {
+                                            model.toggle(item)
+                                        }
+                                    }
+                                }
+                                Divider().padding(.leading, 16)
                             }
                         } header: {
                             GroupHeader(group: group)
@@ -26,17 +36,20 @@ struct ContentView: View {
             footer
         }
         .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 720)
-        .task { await model.scan() }
+        .onAppear {
+            // The model outlives tab switches, so only the first visit scans.
+            if !model.hasScanned { Task { await model.scan() } }
+        }
         .confirmationDialog(
             "Clean \(model.selectedSize.formattedBytes)?",
             isPresented: $confirming
         ) {
-            Button(model.selectionIncludesTrash ? "Clean" : "Move to Trash", role: .destructive) {
+            Button(model.selectionIncludesPermanent ? "Clean" : "Move to Trash", role: .destructive) {
                 Task { await model.clean() }
             }
         } message: {
-            Text(model.selectionIncludesTrash
-                 ? "\(itemCount). Items already in the Trash will be deleted for good. Everything else goes to the Trash."
+            Text(model.selectionIncludesPermanent
+                 ? "\(itemCount). Items already in the Trash and unused simulators are deleted for good. Everything else goes to the Trash."
                  : "\(itemCount) will go to the Trash, so you can undo until you empty it.")
         }
     }
@@ -51,10 +64,12 @@ struct ContentView: View {
                     .font(.system(size: 28, weight: .semibold))
                     .contentTransition(.numericText())
                     .animation(.default, value: model.selectedSize)
+                    .accessibilityLabel("\(model.selectedSize.formattedBytes) selected")
                 Text("of \(model.totalFound.formattedBytes) found, \(model.freeSpace.formattedBytes) free on disk")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            .accessibilityElement(children: .combine)
             Spacer()
             Button {
                 model.statusMessage = nil
@@ -92,10 +107,11 @@ struct ContentView: View {
         HStack(spacing: 6) {
             if let message = model.statusMessage {
                 Image(systemName: "checkmark.circle")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.successText)
+                    .accessibilityHidden(true)
                 Text(message)
             } else {
-                Image(systemName: "info.circle")
+                Image(systemName: "info.circle").accessibilityHidden(true)
                 Text("Files go to the Trash, so you can undo until you empty it.")
             }
             Spacer()
@@ -126,10 +142,12 @@ private struct GroupHeader: View {
         .padding(.top, 14)
         .padding(.bottom, 6)
         .background(.bar)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-private struct CategorySection: View {
+private struct CategoryRow: View {
     let category: CleanupCategory
     let model: SweepModel
 
@@ -138,61 +156,40 @@ private struct CategorySection: View {
     private var hasItems: Bool { !(result?.items.isEmpty ?? true) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Button {
-                    model.toggleExpanded(category)
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .frame(width: 12)
-                        .opacity(hasItems ? 1 : 0)
-                }
-                .buttonStyle(.plain)
+        HStack(spacing: 10) {
+            DisclosureArrow(isExpanded: isExpanded, isVisible: hasItems, name: category.title) {
+                model.toggleExpanded(category)
+            }
+
+            Checkbox(state: model.state(of: category), label: category.title) { model.toggle(category) }
                 .disabled(!hasItems)
 
-                Checkbox(state: model.state(of: category)) { model.toggle(category) }
-                    .disabled(!hasItems)
+            SymbolTile(symbol: category.symbol)
 
-                Image(systemName: category.symbol)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 28, height: 28)
-                    .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 7))
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(category.title).fontWeight(.medium)
-                    Text(category.detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-
-                Spacer()
-
-                trailing
-                    .frame(minWidth: 90, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(category.title).fontWeight(.medium)
+                Text(category.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 9)
-            .contentShape(Rectangle())
-            .onTapGesture { if hasItems { model.toggleExpanded(category) } }
-            .contextMenu {
-                Button("Show in Finder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([category.folders[0]])
-                }
-            }
+            .accessibilityElement(children: .combine)
 
-            if isExpanded, let items = result?.items {
-                ForEach(items.sorted { $0.size > $1.size }) { item in
-                    ItemRow(item: item, isSelected: model.selected.contains(item.url)) {
-                        model.toggle(item)
-                    }
-                }
+            Spacer()
+
+            trailing
+                .frame(minWidth: 90, alignment: .trailing)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+        .onTapGesture { if hasItems { model.toggleExpanded(category) } }
+        .accessibilityElement(children: .contain)
+        .contextMenu {
+            Button("Show in Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([category.folders[0]])
             }
-            Divider().padding(.leading, 16)
         }
     }
 
@@ -202,7 +199,7 @@ private struct CategorySection: View {
             if result.needsFullDiskAccess && result.items.isEmpty {
                 Label("No access", systemImage: "lock")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.warningText)
             } else if category.group == .review {
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(result.size.formattedBytes).monospacedDigit()
@@ -210,11 +207,14 @@ private struct CategorySection: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .combine)
             } else {
                 Text(result.size.formattedBytes).monospacedDigit()
             }
         } else {
-            ProgressView().controlSize(.small)
+            ProgressView()
+                .controlSize(.small)
+                .accessibilityLabel("Scanning \(category.title)")
         }
     }
 }
@@ -226,11 +226,16 @@ private struct ItemRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Checkbox(state: isSelected ? .all : .none, action: toggle)
-                .padding(.leading, 38)
-            Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+            Checkbox(
+                state: isSelected ? .all : .none,
+                label: "\(item.displayName), \(item.size.formattedBytes)",
+                action: toggle
+            )
+            .padding(.leading, 38)
+            Image(nsImage: IconCache.icon(for: item.url))
                 .resizable()
                 .frame(width: 18, height: 18)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.displayName)
                     .lineLimit(1)
@@ -243,45 +248,23 @@ private struct ItemRow: View {
                         .truncationMode(.middle)
                 }
             }
+            .accessibilityElement(children: .combine)
             Spacer()
             Text(item.size.formattedBytes)
                 .font(.callout)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .onTapGesture(perform: toggle)
+        .accessibilityElement(children: .contain)
         .contextMenu {
             Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
             }
-        }
-    }
-}
-
-/// A checkbox that can also show a mixed state.
-private struct Checkbox: View {
-    let state: CheckState
-    let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 15))
-                .foregroundStyle(state == .none ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
-                .opacity(isEnabled ? 1 : 0.4)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var symbol: String {
-        switch state {
-        case .none: "square"
-        case .some: "minus.square.fill"
-        case .all: "checkmark.square.fill"
         }
     }
 }

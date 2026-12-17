@@ -64,19 +64,18 @@ struct RootView: View {
     @State private var hasAccess = Access.hasFullDiskAccess()
     @State private var continuedLimited = false
     @State private var tab: AppTab = .clean
+    // The models live here, so switching tabs keeps results without keeping
+    // the hidden tab on screen, where the Tab key could still reach it.
+    @State private var cleanModel = SweepModel()
+    @State private var healthModel = HealthModel()
 
     var body: some View {
         if hasAccess || continuedLimited {
-            ZStack {
-                // Both stay alive so switching tabs doesn't rescan.
-                ContentView()
-                    .opacity(tab == .clean ? 1 : 0)
-                    .allowsHitTesting(tab == .clean)
-                    .accessibilityHidden(tab != .clean)
-                HealthView()
-                    .opacity(tab == .health ? 1 : 0)
-                    .allowsHitTesting(tab == .health)
-                    .accessibilityHidden(tab != .health)
+            Group {
+                switch tab {
+                case .clean: ContentView(model: cleanModel)
+                case .health: HealthView(model: healthModel)
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .principal) {

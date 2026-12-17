@@ -30,14 +30,21 @@ enum Scanner {
     /// Home folders macOS asks about one by one.
     private static let protectedHomeFolders: Set<String> = ["Desktop", "Documents", "Downloads"]
 
-    static func scan(_ category: CleanupCategory, fullAccess: Bool) -> ScanResult {
+    static func scan(_ category: CleanupCategory, context: ScanContext) -> ScanResult {
+        let fullAccess = context.fullAccess
         if !fullAccess, protectedCategories.contains(category) {
             return ScanResult(needsFullDiskAccess: true)
         }
         switch category {
         case .caches:
+            // Apple's own caches are skipped: macOS and iCloud use them while
+            // running, and clearing them can trigger re-syncs. Sweep's own
+            // folder holds its update downloads and hash cache.
+            let own = Bundle.main.bundleIdentifier ?? "com.shanegrant.sweep"
             return scanChildren(of: category.folders) {
-                !developerCacheNames.contains($0.lastPathComponent) && !browserCacheNames.contains($0.lastPathComponent)
+                let name = $0.lastPathComponent
+                return !developerCacheNames.contains(name) && !browserCacheNames.contains(name)
+                    && !name.hasPrefix("com.apple.") && name != own
             }
         case .browserCaches:
             return browserCaches(fullAccess: fullAccess)
@@ -59,7 +66,7 @@ enum Scanner {
                 return date < cutoff
             }
         case .largeFiles:
-            let files = walkUserFiles(roots: homeRoots(fullAccess: fullAccess)) { $0.size >= largeFileBytes }
+            let files = context.filesInHome().filter { $0.size >= largeFileBytes }
             return ScanResult(
                 items: files.map { FoundItem(url: $0.url, size: $0.size, note: prettyPath($0.url.deletingLastPathComponent())) },
                 needsFullDiskAccess: !fullAccess
@@ -73,7 +80,7 @@ enum Scanner {
         case .iphoneBackups:
             return iphoneBackups()
         case .duplicates:
-            return ScanResult(items: duplicates(fullAccess: fullAccess), needsFullDiskAccess: !fullAccess)
+            return ScanResult(items: duplicates(candidates: context.filesInHome()), needsFullDiskAccess: !fullAccess)
         case .unusedApps:
             return ScanResult(items: unusedApps())
         default:
@@ -210,14 +217,14 @@ enum Scanner {
 
     // MARK: Walking the home folder
 
-    struct UserFile {
+    struct UserFile: Sendable {
         let url: URL
         let size: Int64
         let logicalSize: Int64
     }
 
     /// Top-level folders in home, minus Library, Applications, and hidden folders.
-    private static func homeRoots(fullAccess: Bool) -> [URL] {
+    static func homeRoots(fullAccess: Bool) -> [URL] {
         var skip: Set<String> = ["Library", "Applications"]
         if !fullAccess { skip.formUnion(protectedHomeFolders) }
         let children = (try? FileManager.default.contentsOfDirectory(at: home, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
@@ -227,7 +234,7 @@ enum Scanner {
     /// Walks regular files under roots. Skips hidden files, app bundles and
     /// libraries, node_modules, and cloud files that aren't downloaded
     /// (their allocated size is zero, so nothing gets downloaded by accident).
-    private static func walkUserFiles(roots: [URL], includePackages: Bool = false, where include: (UserFile) -> Bool) -> [UserFile] {
+    static func walkUserFiles(roots: [URL], includePackages: Bool = false, where include: (UserFile) -> Bool) -> [UserFile] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isPackageKey, .totalFileAllocatedSizeKey, .fileSizeKey]
         let skipDirs: Set<String> = ["node_modules", "DerivedData", "Pods", "CacheClip"]
         var found: [UserFile] = []
@@ -258,21 +265,23 @@ enum Scanner {
 
     // MARK: Duplicates
 
-    private static func duplicates(fullAccess: Bool) -> [FoundItem] {
-        let candidates = walkUserFiles(roots: homeRoots(fullAccess: fullAccess)) { $0.size >= duplicateMinBytes }
+    private static func duplicates(candidates: [UserFile]) -> [FoundItem] {
+        let hashes = HashCache.shared
+        defer { hashes.save() }
         let bySize = Dictionary(grouping: candidates, by: \.logicalSize).values.filter { $0.count > 1 }
 
         var items: [FoundItem] = []
         for group in bySize {
             // Cheap pass on the first 64 KB, then a full hash for what still matches.
-            let byQuick = Dictionary(grouping: group) { hash($0.url, limit: 65_536) ?? UUID().uuidString }
+            let byQuick = Dictionary(grouping: group) { hashes.hash($0.url, quick: true) ?? UUID().uuidString }
             for quickGroup in byQuick.values where quickGroup.count > 1 {
-                let byFull = Dictionary(grouping: quickGroup) { hash($0.url, limit: nil) ?? UUID().uuidString }
+                let byFull = Dictionary(grouping: quickGroup) { hashes.hash($0.url, quick: false) ?? UUID().uuidString }
                 for copies in byFull.values where copies.count > 1 {
                     let sorted = copies.sorted { creationDate($0.url) < creationDate($1.url) }
                     let original = sorted[0]
                     for copy in sorted.dropFirst() {
-                        items.append(FoundItem(url: copy.url, size: copy.size, note: "Same as \(prettyPath(original.url))"))
+                        items.append(FoundItem(url: copy.url, size: copy.size,
+                                               note: "Same as \(prettyPath(original.url))", keeper: original.url))
                     }
                 }
             }
@@ -280,7 +289,7 @@ enum Scanner {
         return items.sorted { $0.size > $1.size }
     }
 
-    private static func hash(_ url: URL, limit: Int?) -> String? {
+    static func hashFile(_ url: URL, limit: Int?) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         var hasher = SHA256()
@@ -367,20 +376,30 @@ enum Scanner {
 
     // MARK: Cleaning
 
+    enum Removal: Sendable {
+        case moveToTrash
+        case deleteForGood
+        /// Removed with `simctl delete`, so Xcode's device list stays in step.
+        case deleteSimulator
+    }
+
     struct CleanOutcome: Sendable {
         var freed: Int64 = 0
         var failed = 0
         var removed: [URL] = []
     }
 
-    static func clean(_ items: [(item: FoundItem, permanent: Bool)]) -> CleanOutcome {
+    static func clean(_ items: [(item: FoundItem, removal: Removal)]) -> CleanOutcome {
         var outcome = CleanOutcome()
-        for (item, permanent) in items {
+        for (item, removal) in items {
             do {
-                if permanent {
-                    try FileManager.default.removeItem(at: item.url)
-                } else {
+                switch removal {
+                case .moveToTrash:
                     try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
+                case .deleteForGood:
+                    try FileManager.default.removeItem(at: item.url)
+                case .deleteSimulator:
+                    try deleteSimulator(udid: item.url.lastPathComponent)
                 }
                 outcome.freed += item.size
                 outcome.removed.append(item.url)
@@ -391,9 +410,106 @@ enum Scanner {
         return outcome
     }
 
+    private static func deleteSimulator(udid: String) throws {
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/xcrun")
+        process.arguments = ["simctl", "delete", udid]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+    }
+
     static func freeSpace() -> Int64 {
         let values = try? home.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return values?.volumeAvailableCapacityForImportantUsage ?? 0
+    }
+}
+
+/// Shared by one scan pass, so Large files and Duplicates walk the home
+/// folder once between them instead of twice.
+final class ScanContext: @unchecked Sendable {
+    let fullAccess: Bool
+    private let lock = NSLock()
+    private var homeFiles: [Scanner.UserFile]?
+
+    init(fullAccess: Bool) {
+        self.fullAccess = fullAccess
+    }
+
+    /// Files over 1 MB in the home folder. The first caller walks; the other waits and reuses it.
+    func filesInHome() -> [Scanner.UserFile] {
+        lock.lock()
+        defer { lock.unlock() }
+        if let homeFiles { return homeFiles }
+        let files = Scanner.walkUserFiles(roots: Scanner.homeRoots(fullAccess: fullAccess)) {
+            $0.size >= Scanner.duplicateMinBytes
+        }
+        homeFiles = files
+        return files
+    }
+}
+
+/// Remembers file hashes between launches, keyed by path, size, and
+/// modification date, so unchanged files aren't read again.
+final class HashCache: @unchecked Sendable {
+    static let shared = HashCache()
+
+    private struct Entry: Codable {
+        let size: Int64
+        let modified: Double
+        var quick: String?
+        var full: String?
+    }
+
+    private let lock = NSLock()
+    private var entries: [String: Entry]?
+    private var touched: Set<String> = []
+    private let file: URL = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Library/Caches/\(Bundle.main.bundleIdentifier ?? "com.shanegrant.sweep")/hashes.json")
+
+    func hash(_ url: URL, quick: Bool) -> String? {
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let size = Int64(values?.fileSize ?? -1)
+        let modified = values?.contentModificationDate?.timeIntervalSince1970 ?? 0
+        let key = url.path
+
+        lock.lock()
+        if entries == nil { entries = load() }
+        touched.insert(key)
+        if let entry = entries?[key], entry.size == size, entry.modified == modified,
+           let cached = quick ? entry.quick : entry.full {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+
+        guard let value = Scanner.hashFile(url, limit: quick ? 65_536 : nil) else { return nil }
+
+        lock.lock()
+        var entry = entries?[key].flatMap { $0.size == size && $0.modified == modified ? $0 : nil }
+            ?? Entry(size: size, modified: modified)
+        if quick { entry.quick = value } else { entry.full = value }
+        entries?[key] = entry
+        lock.unlock()
+        return value
+    }
+
+    /// Saves only files seen this time, so deleted files drop out.
+    func save() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let entries else { return }
+        let kept = entries.filter { touched.contains($0.key) }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(kept).write(to: file, options: .atomic)
+        touched = []
+    }
+
+    private func load() -> [String: Entry] {
+        guard let data = try? Data(contentsOf: file) else { return [:] }
+        return (try? JSONDecoder().decode([String: Entry].self, from: data)) ?? [:]
     }
 }
 

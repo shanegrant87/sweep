@@ -56,7 +56,7 @@ final class HealthModel {
 }
 
 struct HealthView: View {
-    @State private var model = HealthModel()
+    let model: HealthModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,7 +71,7 @@ struct HealthView: View {
             }
             Divider()
             HStack(spacing: 6) {
-                Image(systemName: "info.circle")
+                Image(systemName: "info.circle").accessibilityHidden(true)
                 Text("Read only checks open the right place to make changes. Sweep only removes leftovers from deleted apps.")
                 Spacer()
             }
@@ -81,7 +81,11 @@ struct HealthView: View {
             .padding(.vertical, 10)
         }
         .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 720)
-        .task { await model.run() }
+        .onAppear {
+            // Runs the first time Health is opened, not at launch, since the
+            // update check uses the network and can take a minute.
+            if model.lastChecked == nil && !model.isRunning { Task { await model.run() } }
+        }
     }
 
     private var header: some View {
@@ -136,17 +140,11 @@ private struct HealthRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .frame(width: 12)
-                    .opacity(hasDetails ? 1 : 0)
+                DisclosureArrow(isExpanded: isExpanded, isVisible: hasDetails, name: kind.title) {
+                    model.toggleExpanded(kind)
+                }
 
-                Image(systemName: kind.symbol)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 28, height: 28)
-                    .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 7))
+                SymbolTile(symbol: kind.symbol)
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
@@ -158,6 +156,7 @@ private struct HealthRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
+                .accessibilityElement(children: .combine)
 
                 Spacer()
 
@@ -168,13 +167,16 @@ private struct HealthRow: View {
                             .controlSize(.small)
                     }
                 } else {
-                    ProgressView().controlSize(.small)
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Checking \(kind.title)")
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .contentShape(Rectangle())
             .onTapGesture { if hasDetails { model.toggleExpanded(kind) } }
+            .accessibilityElement(children: .contain)
 
             if isExpanded, let check {
                 ForEach(check.details) { detail in
@@ -199,10 +201,11 @@ private struct DetailRow: View {
                 if let subtitle = detail.subtitle {
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(detail.isWarning ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(detail.isWarning ? AnyShapeStyle(Color.warningText) : AnyShapeStyle(.secondary))
                         .lineLimit(2)
                 }
             }
+            .accessibilityElement(children: .combine)
             Spacer()
             if let action = detail.action {
                 Button(action.label) { perform(action) }
@@ -220,10 +223,11 @@ private struct ReadOnlyTag: View {
     var body: some View {
         Label("Read only", systemImage: "eye")
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.primary)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Color.secondary.opacity(0.15), in: Capsule())
+            .background(Color.secondary.opacity(0.12), in: Capsule())
+            .accessibilityLabel("Read only")
     }
 }
 
@@ -233,9 +237,9 @@ private struct StatusPill: View {
 
     private var color: Color {
         switch status {
-        case .ok: .green
-        case .warn: .orange
-        case .info: .accentColor
+        case .ok: .successText
+        case .warn: .warningText
+        case .info: .infoText
         case .none: .secondary
         }
     }
@@ -246,6 +250,6 @@ private struct StatusPill: View {
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
-            .background(color.opacity(0.15), in: Capsule())
+            .background(color.opacity(0.12), in: Capsule())
     }
 }

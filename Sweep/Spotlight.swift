@@ -30,11 +30,12 @@ enum Spotlight {
         return (indexed, all, enabled)
     }
 
-    /// Turns indexing on and rebuilds the index. macOS asks for the admin
+    /// Turns indexing on and rebuilds the startup disk's index only, leaving
+    /// external and backup drives alone. macOS asks for the admin
     /// password in its own window, so Sweep never sees it.
     @MainActor
     static func rebuildIndex() -> Bool {
-        let source = "do shell script \"/usr/bin/mdutil -i on -a; /usr/bin/mdutil -E -a\" with administrator privileges"
+        let source = "do shell script \"/usr/bin/mdutil -i on /; /usr/bin/mdutil -E /\" with administrator privileges"
         var error: NSDictionary?
         NSAppleScript(source: source)?.executeAndReturnError(&error)
         return error == nil

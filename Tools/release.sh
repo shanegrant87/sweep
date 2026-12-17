@@ -40,6 +40,14 @@ cp -R build/notarized/Sweep.app build/dmg/
 ln -s /Applications build/dmg/Applications
 DMG=build/Sweep-$VERSION.dmg
 hdiutil create -volname "Sweep $VERSION" -srcfolder build/dmg -ov -format UDZO "$DMG" -quiet
+# Sign the disk image too when a Developer ID certificate is in the keychain.
+# Xcode's cloud-managed certificate signs the app but can't sign a DMG.
+if security find-identity -v -p codesigning | grep -q "Developer ID Application"; then
+  codesign --sign "Developer ID Application" --timestamp "$DMG"
+  codesign --verify "$DMG"
+else
+  echo "No local Developer ID certificate, so the DMG isn't signed (the app inside is)"
+fi
 spctl -a -t exec -vv build/notarized/Sweep.app
 
 echo "Signing the update feed"

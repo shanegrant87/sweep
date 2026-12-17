@@ -169,11 +169,23 @@ enum HealthChecks {
             for plist in files where plist.pathExtension == "plist" {
                 guard let dict = NSDictionary(contentsOf: plist) else { continue }
                 let label = dict["Label"] as? String ?? plist.deletingPathExtension().lastPathComponent
-                let program = dict["Program"] as? String ?? (dict["ProgramArguments"] as? [String])?.first
-                let missing = program.map { $0.hasPrefix("/") && !fm.fileExists(atPath: $0) } ?? false
+                let args = dict["ProgramArguments"] as? [String] ?? []
+                let program = dict["Program"] as? String ?? args.first
+                // Agents that launch an app with /usr/bin/open name the app in their arguments.
+                var paths = [program].compactMap { $0 }
+                if program == "/usr/bin/open" { paths += args.dropFirst() }
+                let absolute = paths.filter { $0.hasPrefix("/") }
+                let offline = absolute.contains(where: isOnUnpluggedDrive)
+                let missing = !offline && absolute.contains { !fm.fileExists(atPath: $0) }
                 let where_ = folder.userOwned ? "runs when you log in" : "runs for all users"
 
-                if missing {
+                if offline {
+                    active.append(HealthDetail(
+                        title: label,
+                        subtitle: "Its app is on a drive that isn't connected",
+                        action: HealthAction(label: "Show in Finder", kind: .reveal(plist))
+                    ))
+                } else if missing {
                     leftovers.append(HealthDetail(
                         title: label,
                         subtitle: "App deleted, still in \(prettyPath(folder.url))",
@@ -208,6 +220,13 @@ enum HealthChecks {
             action: openLoginItems,
             details: [header] + leftovers + active.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         )
+    }
+
+    /// A path on /Volumes/Name where that drive isn't mounted.
+    private static func isOnUnpluggedDrive(_ path: String) -> Bool {
+        let parts = path.split(separator: "/")
+        guard parts.count >= 2, parts[0] == "Volumes" else { return false }
+        return !FileManager.default.fileExists(atPath: "/Volumes/\(parts[1])")
     }
 
     private static func appName(inPath path: String) -> String? {
