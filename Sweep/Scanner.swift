@@ -82,7 +82,7 @@ enum Scanner {
         case .duplicates:
             return ScanResult(items: duplicates(candidates: context.filesInHome()), needsFullDiskAccess: !fullAccess)
         case .unusedApps:
-            return ScanResult(items: unusedApps())
+            return ScanResult(items: unusedApps(fullAccess: fullAccess))
         default:
             return scanChildren(of: category.folders)
         }
@@ -345,7 +345,10 @@ enum Scanner {
         return result
     }
 
-    private static func unusedApps() -> [FoundItem] {
+    /// Apps with clear signs they haven't been used in a while. An app with no
+    /// signs at all is left out: "no record" isn't the same as "unused", and
+    /// Spotlight's record is often missing when its index is broken.
+    private static func unusedApps(fullAccess: Bool) -> [FoundItem] {
         let cutoff = Date().addingTimeInterval(-Double(unusedAppDays) * 86_400)
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleURL?.standardizedFileURL))
         var items: [FoundItem] = []
@@ -353,21 +356,54 @@ enum Scanner {
             let apps = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for app in apps where app.pathExtension == "app" {
                 guard !running.contains(app.standardizedFileURL) else { continue }
-                if let id = Bundle(url: app)?.bundleIdentifier, id.hasPrefix("com.apple.") { continue }
+                guard let id = Bundle(url: app)?.bundleIdentifier, !id.hasPrefix("com.apple.") else { continue }
+                let name = app.deletingPathExtension().lastPathComponent
 
-                let lastUsed = MDItemCreateWithURL(nil, app as CFURL)
-                    .flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) as? Date }
-                if let lastUsed, lastUsed > cutoff { continue }
+                guard let lastUsed = lastSignOfUse(app: app, bundleID: id, name: name, fullAccess: fullAccess),
+                      lastUsed < cutoff else { continue }
 
-                let note = lastUsed.map { "Last opened \($0.formatted(date: .abbreviated, time: .omitted))" }
-                    ?? "No record of being opened"
                 items.append(FoundItem(
-                    url: app, size: allocatedSize(of: app),
-                    name: app.deletingPathExtension().lastPathComponent, note: note
+                    url: app, size: allocatedSize(of: app), name: name,
+                    note: "Last used around \(lastUsed.formatted(date: .abbreviated, time: .omitted))"
                 ))
             }
         }
         return items.sorted { $0.size > $1.size }
+    }
+
+    /// The newest of several signs an app was used: Spotlight's last-used
+    /// date, and when the app last wrote its settings, caches, or saved
+    /// windows. Apps write these while open, so they track real use.
+    private static func lastSignOfUse(app: URL, bundleID id: String, name: String, fullAccess: Bool) -> Date? {
+        let lib = home.appending(path: "Library")
+        var paths = [
+            "Preferences/\(id).plist",
+            "Saved Application State/\(id).savedState",
+            "Caches/\(id)",
+            "HTTPStorages/\(id)",
+            "Application Support/\(id)",
+            "Application Support/\(name)",
+        ]
+        // Sandboxed apps keep these inside their container, which needs Full
+        // Disk Access to read without macOS asking.
+        if fullAccess {
+            let container = "Containers/\(id)/Data/Library"
+            paths += [
+                "\(container)/Preferences/\(id).plist",
+                "\(container)/Saved Application State/\(id).savedState",
+                "\(container)/Caches",
+                "\(container)/Application Support",
+            ]
+        }
+
+        var dates = paths.compactMap { path in
+            try? lib.appending(path: path).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        }
+        if let spotlight = MDItemCreateWithURL(nil, app as CFURL)
+            .flatMap({ MDItemCopyAttribute($0, kMDItemLastUsedDate) as? Date }) {
+            dates.append(spotlight)
+        }
+        return dates.max()
     }
 
     private static func prettyPath(_ url: URL) -> String {

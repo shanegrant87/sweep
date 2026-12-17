@@ -88,7 +88,7 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
         case .installers: "Disk images and packages in Downloads and Desktop"
         case .iphoneBackups: "Local device backups made by Finder"
         case .duplicates: "Extra copies of files over 1 MB, keeping the oldest"
-        case .unusedApps: "Apps not opened in \(Scanner.unusedAppDays / 30) months"
+        case .unusedApps: "Apps with no sign of use in \(Scanner.unusedAppDays / 30) months"
         }
     }
 

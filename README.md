@@ -23,7 +23,7 @@ A simple macOS cleanup app. Sweep scans for clutter and moves what you pick to t
 - Installers (.dmg, .pkg, .xip, .iso)
 - iPhone and iPad backups (needs Full Disk Access)
 - Duplicate files over 1 MB, keeping the oldest copy
-- Apps not opened in 6 months
+- Apps with no sign of use in 6 months (apps with no evidence either way are left out)
 
 ## Build
 
