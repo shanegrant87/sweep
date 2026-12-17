@@ -9,6 +9,8 @@ struct SweepApp: App {
         startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil
     )
 
+    @State private var appState = AppState()
+
     init() {
         Task.detached(priority: .background) { Spotlight.registerSelf() }
     }
@@ -16,12 +18,14 @@ struct SweepApp: App {
     var body: some Scene {
         Window("Sweep", id: "main") {
             RootView()
+                .environment(appState)
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 680, height: 720)
         .commands {
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesButton(updater: updater.updater)
+                Button("Full Disk Access…") { appState.reviewPermissions() }
             }
         }
     }
@@ -51,6 +55,25 @@ private final class CheckForUpdatesModel: ObservableObject {
     }
 }
 
+/// App-wide state shared by the menu bar and the window.
+@MainActor
+@Observable
+final class AppState {
+    /// Brings the permission screen back, for someone who skipped it.
+    var showPermissions = false
+
+    /// If access is already on, there's nothing to set up, so open the
+    /// Settings page where it can be checked or turned off. Otherwise show
+    /// the permission screen with its steps again.
+    func reviewPermissions() {
+        if Access.hasFullDiskAccess() {
+            Access.openFullDiskAccessSettings()
+        } else {
+            showPermissions = true
+        }
+    }
+}
+
 enum AppTab: String, CaseIterable {
     case clean = "Clean"
     case health = "Health"
@@ -61,6 +84,7 @@ enum AppTab: String, CaseIterable {
 /// back. "Continue with limited access" only lasts until Sweep quits.
 /// Nothing scans until this screen is done, so no pop-ups appear early.
 struct RootView: View {
+    @Environment(AppState.self) private var appState
     @State private var hasAccess = Access.hasFullDiskAccess()
     @State private var continuedLimited = false
     @State private var tab: AppTab = .clean
@@ -70,7 +94,7 @@ struct RootView: View {
     @State private var healthModel = HealthModel()
 
     var body: some View {
-        if hasAccess || continuedLimited {
+        if (hasAccess || continuedLimited) && !appState.showPermissions {
             Group {
                 switch tab {
                 case .clean: ContentView(model: cleanModel)
@@ -89,8 +113,14 @@ struct RootView: View {
             }
         } else {
             PermissionView(
-                onGranted: { hasAccess = true },
-                onContinueLimited: { continuedLimited = true }
+                onGranted: {
+                    hasAccess = true
+                    appState.showPermissions = false
+                },
+                onContinueLimited: {
+                    continuedLimited = true
+                    appState.showPermissions = false
+                }
             )
         }
     }

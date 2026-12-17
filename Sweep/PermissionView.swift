@@ -67,7 +67,7 @@ struct PermissionView: View {
                         .keyboardShortcut(.defaultAction)
                     Button("Continue with limited access", action: onContinueLimited)
                 }
-                Text("Limited access skips protected folders, so there are no pop-ups. You'll see this again next time until access is on.")
+                Text("Limited access skips protected folders, so there are no pop-ups. You'll see this again next time until access is on, or choose Sweep > Full Disk Access.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.top, 10)

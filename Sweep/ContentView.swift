@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ContentView: View {
     let model: SweepModel
+    @Environment(AppState.self) private var appState
     @State private var confirming = false
 
     var body: some View {
@@ -117,7 +118,7 @@ struct ContentView: View {
             Spacer()
             if model.needsFullDiskAccess {
                 Button("Grant Full Disk Access") {
-                    Access.openFullDiskAccessSettings()
+                    appState.reviewPermissions()
                 }
                 .buttonStyle(.link)
             }
