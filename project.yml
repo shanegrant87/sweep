@@ -24,8 +24,8 @@ targets:
         INFOPLIST_FILE: Sweep/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Sweep
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
-        MARKETING_VERSION: "1.6"
-        CURRENT_PROJECT_VERSION: 16
+        MARKETING_VERSION: "1.7"
+        CURRENT_PROJECT_VERSION: 18
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
         DEVELOPMENT_TEAM: 6GX42KFDSX
