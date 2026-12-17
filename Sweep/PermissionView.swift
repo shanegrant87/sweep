@@ -3,7 +3,8 @@ import SwiftUI
 /// First-launch screen that asks for Full Disk Access once, instead of
 /// letting macOS ask about each protected folder separately.
 struct PermissionView: View {
-    let onDone: () -> Void
+    let onGranted: () -> Void
+    let onContinueLimited: () -> Void
     @State private var granted = Access.hasFullDiskAccess()
 
     private let covers: [(symbol: String, text: String)] = [
@@ -60,9 +61,9 @@ struct PermissionView: View {
                     Button("Open Settings", action: Access.openFullDiskAccessSettings)
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
-                    Button("Continue with limited access", action: onDone)
+                    Button("Continue with limited access", action: onContinueLimited)
                 }
-                Text("Limited access skips protected folders, so there are no pop-ups.")
+                Text("Limited access skips protected folders, so there are no pop-ups. You'll see this again next time until access is on.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.top, 10)
@@ -72,12 +73,17 @@ struct PermissionView: View {
         .padding(28)
         .frame(minWidth: 620, idealWidth: 680, minHeight: 560, idealHeight: 720, alignment: .topLeading)
         .task {
+            // Already on (the first check at launch can come back early): skip ahead.
+            if Access.hasFullDiskAccess() {
+                onGranted()
+                return
+            }
             // Notice the switch being turned on, then move on.
             while !Task.isCancelled {
                 if Access.hasFullDiskAccess() {
                     granted = true
                     try? await Task.sleep(for: .seconds(1))
-                    onDone()
+                    onGranted()
                     return
                 }
                 try? await Task.sleep(for: .seconds(1.5))

@@ -52,14 +52,17 @@ enum AppTab: String, CaseIterable {
     case health = "Health"
 }
 
-/// Shows the one-step permission screen first, then the Clean and Health tabs.
-/// Nothing scans until the permission screen is done, so no pop-ups appear early.
+/// Checks for Full Disk Access on every launch. If it's off, even after being
+/// turned on before (an update can need it again), the permission screen comes
+/// back. "Continue with limited access" only lasts until Sweep quits.
+/// Nothing scans until this screen is done, so no pop-ups appear early.
 struct RootView: View {
-    @AppStorage("didFinishPermissionScreen") private var didFinishPermissions = false
+    @State private var hasAccess = Access.hasFullDiskAccess()
+    @State private var continuedLimited = false
     @State private var tab: AppTab = .clean
 
     var body: some View {
-        if didFinishPermissions || Access.hasFullDiskAccess() {
+        if hasAccess || continuedLimited {
             ZStack {
                 // Both stay alive so switching tabs doesn't rescan.
                 ContentView()
@@ -82,7 +85,10 @@ struct RootView: View {
                 }
             }
         } else {
-            PermissionView { didFinishPermissions = true }
+            PermissionView(
+                onGranted: { hasAccess = true },
+                onContinueLimited: { continuedLimited = true }
+            )
         }
     }
 }
