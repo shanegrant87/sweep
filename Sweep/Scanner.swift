@@ -17,7 +17,19 @@ enum Scanner {
 
     // MARK: Scanning
 
-    static func scan(_ category: CleanupCategory) -> ScanResult {
+    /// Categories that only read protected folders. Without Full Disk Access
+    /// they're skipped entirely, so macOS never shows a pop-up for them.
+    private static let protectedCategories: Set<CleanupCategory> = [
+        .oldDownloads, .installers, .mailDownloads, .trash, .iphoneBackups,
+    ]
+
+    /// Home folders macOS asks about one by one.
+    private static let protectedHomeFolders: Set<String> = ["Desktop", "Documents", "Downloads"]
+
+    static func scan(_ category: CleanupCategory, fullAccess: Bool) -> ScanResult {
+        if !fullAccess, protectedCategories.contains(category) {
+            return ScanResult(needsFullDiskAccess: true)
+        }
         switch category {
         case .caches:
             return scanChildren(of: category.folders) { !developerCacheNames.contains($0.lastPathComponent) }
@@ -39,8 +51,11 @@ enum Scanner {
                 return date < cutoff
             }
         case .largeFiles:
-            let files = walkUserFiles(roots: homeRoots()) { $0.size >= largeFileBytes }
-            return ScanResult(items: files.map { FoundItem(url: $0.url, size: $0.size, note: prettyPath($0.url.deletingLastPathComponent())) })
+            let files = walkUserFiles(roots: homeRoots(fullAccess: fullAccess)) { $0.size >= largeFileBytes }
+            return ScanResult(
+                items: files.map { FoundItem(url: $0.url, size: $0.size, note: prettyPath($0.url.deletingLastPathComponent())) },
+                needsFullDiskAccess: !fullAccess
+            )
         case .installers:
             let extensions: Set<String> = ["dmg", "pkg", "mpkg", "xip", "iso"]
             let files = walkUserFiles(roots: category.folders, includePackages: true) {
@@ -50,7 +65,7 @@ enum Scanner {
         case .iphoneBackups:
             return iphoneBackups()
         case .duplicates:
-            return ScanResult(items: duplicates())
+            return ScanResult(items: duplicates(fullAccess: fullAccess), needsFullDiskAccess: !fullAccess)
         case .unusedApps:
             return ScanResult(items: unusedApps())
         default:
@@ -115,8 +130,9 @@ enum Scanner {
     }
 
     /// Top-level folders in home, minus Library, Applications, and hidden folders.
-    private static func homeRoots() -> [URL] {
-        let skip: Set<String> = ["Library", "Applications"]
+    private static func homeRoots(fullAccess: Bool) -> [URL] {
+        var skip: Set<String> = ["Library", "Applications"]
+        if !fullAccess { skip.formUnion(protectedHomeFolders) }
         let children = (try? FileManager.default.contentsOfDirectory(at: home, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
         return children.filter { !skip.contains($0.lastPathComponent) }
     }
@@ -155,8 +171,8 @@ enum Scanner {
 
     // MARK: Duplicates
 
-    private static func duplicates() -> [FoundItem] {
-        let candidates = walkUserFiles(roots: homeRoots()) { $0.size >= duplicateMinBytes }
+    private static func duplicates(fullAccess: Bool) -> [FoundItem] {
+        let candidates = walkUserFiles(roots: homeRoots(fullAccess: fullAccess)) { $0.size >= duplicateMinBytes }
         let bySize = Dictionary(grouping: candidates, by: \.logicalSize).values.filter { $0.count > 1 }
 
         var items: [FoundItem] = []

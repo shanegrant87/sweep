@@ -95,10 +95,11 @@ final class SweepModel {
         selected = []
         removed = []
         freeSpace = Scanner.freeSpace()
+        let fullAccess = Access.hasFullDiskAccess()
 
         await withTaskGroup(of: (CleanupCategory, ScanResult).self) { group in
             for category in CleanupCategory.allCases {
-                group.addTask { (category, Scanner.scan(category)) }
+                group.addTask { (category, Scanner.scan(category, fullAccess: fullAccess)) }
             }
             for await (category, found) in group {
                 var result = found

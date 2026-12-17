@@ -11,7 +11,7 @@ struct SweepApp: App {
 
     var body: some Scene {
         Window("Sweep", id: "main") {
-            ContentView()
+            RootView()
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 680, height: 720)
@@ -44,5 +44,45 @@ private final class CheckForUpdatesModel: ObservableObject {
     init(updater: SPUUpdater) {
         updater.publisher(for: \.canCheckForUpdates)
             .assign(to: &$canCheckForUpdates)
+    }
+}
+
+enum AppTab: String, CaseIterable {
+    case clean = "Clean"
+    case health = "Health"
+}
+
+/// Shows the one-step permission screen first, then the Clean and Health tabs.
+/// Nothing scans until the permission screen is done, so no pop-ups appear early.
+struct RootView: View {
+    @AppStorage("didFinishPermissionScreen") private var didFinishPermissions = false
+    @State private var tab: AppTab = .clean
+
+    var body: some View {
+        if didFinishPermissions || Access.hasFullDiskAccess() {
+            ZStack {
+                // Both stay alive so switching tabs doesn't rescan.
+                ContentView()
+                    .opacity(tab == .clean ? 1 : 0)
+                    .allowsHitTesting(tab == .clean)
+                    .accessibilityHidden(tab != .clean)
+                HealthView()
+                    .opacity(tab == .health ? 1 : 0)
+                    .allowsHitTesting(tab == .health)
+                    .accessibilityHidden(tab != .health)
+            }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Picker("View", selection: $tab) {
+                        ForEach(AppTab.allCases, id: \.self) { Text($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 180)
+                }
+            }
+        } else {
+            PermissionView { didFinishPermissions = true }
+        }
     }
 }

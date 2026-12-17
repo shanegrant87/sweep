@@ -101,9 +101,7 @@ struct ContentView: View {
             Spacer()
             if model.needsFullDiskAccess {
                 Button("Grant Full Disk Access") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                        NSWorkspace.shared.open(url)
-                    }
+                    Access.openFullDiskAccessSettings()
                 }
                 .buttonStyle(.link)
             }
