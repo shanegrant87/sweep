@@ -28,6 +28,19 @@ final class HealthModel {
     }
 
     func perform(_ action: HealthAction) {
+        if case .rebuildSpotlight = action.kind {
+            guard Spotlight.rebuildIndex() else { return } // cancelled at the password prompt
+            checks[.spotlight] = HealthCheck(
+                status: .info,
+                statusText: "Rebuilding",
+                action: nil,
+                details: [HealthDetail(
+                    title: "Spotlight is rebuilding its index",
+                    subtitle: "This can take up to an hour. Apps show up in search as it goes."
+                )]
+            )
+            return
+        }
         HealthActions.perform(action)
         if case .trash = action.kind {
             Task {

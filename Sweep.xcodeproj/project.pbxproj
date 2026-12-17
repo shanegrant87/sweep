@@ -15,6 +15,7 @@
 		5352DCEC9FCBDE8D4CC83148 /* SweepModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44432808B349C5E0F21328AC /* SweepModel.swift */; };
 		7A2A7E4C7B39A791E78C2D0A /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A19703FE119A51581C4CB6EE /* Sparkle */; };
 		8558CFA9261D936C131225D7 /* Categories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B77F6FB3A8233CDFC9DC92D /* Categories.swift */; };
+		A0FEC92792A0A116EB16FF6A /* Spotlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA340666E1DE9873A1F93DFE /* Spotlight.swift */; };
 		C4172CF46383CBFBC8605C12 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3F955F878AD75F3AFC6AB44C /* Assets.xcassets */; };
 		EBDD06093A5056E82E10CB74 /* Access.swift in Sources */ = {isa = PBXBuildFile; fileRef = 168881697AA89B68E14BBB1B /* Access.swift */; };
 		EE69CBDE895ED1A94D1BC705 /* SweepApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2826987BA8B92D8C0EA1DB41 /* SweepApp.swift */; };
@@ -32,6 +33,7 @@
 		6B77F6FB3A8233CDFC9DC92D /* Categories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Categories.swift; sourceTree = "<group>"; };
 		72CFE7BF9956D69181863ACF /* HealthChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthChecks.swift; sourceTree = "<group>"; };
 		A35E0F5221E05C3D5F540D27 /* PermissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionView.swift; sourceTree = "<group>"; };
+		BA340666E1DE9873A1F93DFE /* Spotlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spotlight.swift; sourceTree = "<group>"; };
 		EEAD302300A580418621FAFA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -75,6 +77,7 @@
 				4F647B346ADC31929F026140 /* Info.plist */,
 				A35E0F5221E05C3D5F540D27 /* PermissionView.swift */,
 				6AB4465DF372FFF333F285A8 /* Scanner.swift */,
+				BA340666E1DE9873A1F93DFE /* Spotlight.swift */,
 				2826987BA8B92D8C0EA1DB41 /* SweepApp.swift */,
 				44432808B349C5E0F21328AC /* SweepModel.swift */,
 			);
@@ -164,6 +167,7 @@
 				000FAC89F62A7867E86E5054 /* HealthView.swift in Sources */,
 				1A9E781CB2FAE4AA73E46FE9 /* PermissionView.swift in Sources */,
 				0497DFB21F4F46EEA700E251 /* Scanner.swift in Sources */,
+				A0FEC92792A0A116EB16FF6A /* Spotlight.swift in Sources */,
 				EE69CBDE895ED1A94D1BC705 /* SweepApp.swift in Sources */,
 				5352DCEC9FCBDE8D4CC83148 /* SweepModel.swift in Sources */,
 			);

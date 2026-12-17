@@ -9,6 +9,7 @@ enum HealthCheckKind: String, CaseIterable, Identifiable, Sendable {
     case loginItems
     case privacy
     case extensions
+    case spotlight
     case battery
 
     var id: String { rawValue }
@@ -19,6 +20,7 @@ enum HealthCheckKind: String, CaseIterable, Identifiable, Sendable {
         case .loginItems: "Login and background items"
         case .privacy: "Privacy permissions"
         case .extensions: "Browser extensions"
+        case .spotlight: "Spotlight search"
         case .battery: "Battery health"
         }
     }
@@ -29,6 +31,7 @@ enum HealthCheckKind: String, CaseIterable, Identifiable, Sendable {
         case .loginItems: "Apps that start on their own"
         case .privacy: "Full Disk Access, Screen Recording, camera, and more"
         case .extensions: "Add-ons in each browser you have"
+        case .spotlight: "Whether your apps show up when you search"
         case .battery: "Maximum capacity and charge cycles"
         }
     }
@@ -39,12 +42,13 @@ enum HealthCheckKind: String, CaseIterable, Identifiable, Sendable {
         case .loginItems: "power"
         case .privacy: "lock"
         case .extensions: "puzzlepiece.extension"
+        case .spotlight: "magnifyingglass"
         case .battery: "battery.75percent"
         }
     }
 
     /// Sweep can only look at these. Their buttons open the place to change them.
-    var isReadOnly: Bool { self != .loginItems }
+    var isReadOnly: Bool { self != .loginItems && self != .spotlight }
 }
 
 enum HealthStatus: Sendable {
@@ -59,6 +63,7 @@ struct HealthAction: Sendable, Hashable {
         case terminal(command: String)
         case trash(URL)
         case reveal(URL)
+        case rebuildSpotlight
     }
 
     let label: String
@@ -93,6 +98,7 @@ enum HealthChecks {
         case .loginItems: loginItems()
         case .privacy: privacy(fullAccess: fullAccess)
         case .extensions: extensions()
+        case .spotlight: spotlight()
         case .battery: battery()
         }
     }
@@ -424,6 +430,52 @@ enum HealthChecks {
         }
     }
 
+    // MARK: Spotlight
+
+    private static func spotlight() -> HealthCheck {
+        let rebuild = HealthAction(label: "Rebuild Spotlight Index", kind: .rebuildSpotlight)
+        let status = Spotlight.appIndexStatus()
+        guard status.enabled else {
+            return HealthCheck(
+                status: .warn,
+                statusText: "Indexing is off",
+                action: rebuild,
+                details: [HealthDetail(
+                    title: "Spotlight indexing is turned off",
+                    subtitle: "Apps and files won't show up in search. Rebuilding turns it back on.",
+                    isWarning: true
+                )]
+            )
+        }
+
+        let missing = status.all.filter { !status.indexed.contains($0) }
+        // A few missing is normal while Spotlight catches up.
+        guard !status.all.isEmpty, Double(missing.count) / Double(status.all.count) > 0.1 else {
+            return HealthCheck(status: .ok, statusText: "Apps can be found", action: nil, details: [
+                HealthDetail(title: "\(status.all.count - missing.count) of \(status.all.count) apps show up in search")
+            ])
+        }
+
+        let names = missing.prefix(6).map { String($0.dropLast(4)) }.joined(separator: ", ")
+            + (missing.count > 6 ? ", and \(missing.count - 6) more" : "")
+        return HealthCheck(
+            status: .warn,
+            statusText: "\(missing.count) apps missing",
+            action: rebuild,
+            details: [
+                HealthDetail(
+                    title: "Only \(status.all.count - missing.count) of \(status.all.count) apps show up in search",
+                    subtitle: "Missing: \(names)",
+                    isWarning: true
+                ),
+                HealthDetail(
+                    title: "Rebuilding fixes this",
+                    subtitle: "macOS asks for your password, then rebuilds in the background. It can take up to an hour."
+                ),
+            ]
+        )
+    }
+
     // MARK: Battery
 
     private static func battery() -> HealthCheck {
@@ -506,6 +558,8 @@ enum HealthActions {
             try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
         case .reveal(let url):
             workspace.activateFileViewerSelecting([url])
+        case .rebuildSpotlight:
+            _ = Spotlight.rebuildIndex()
         }
     }
 }

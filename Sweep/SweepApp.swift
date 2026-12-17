@@ -9,6 +9,10 @@ struct SweepApp: App {
         startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil
     )
 
+    init() {
+        Task.detached(priority: .background) { Spotlight.registerSelf() }
+    }
+
     var body: some Scene {
         Window("Sweep", id: "main") {
             RootView()
