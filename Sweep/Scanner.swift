@@ -13,6 +13,10 @@ enum Scanner {
     /// They're listed under Developer caches instead of User caches.
     static let developerCacheNames = ["Homebrew", "CocoaPods", "Yarn", "pip", "pnpm", "ms-playwright", "node-gyp"]
 
+    /// Folders inside ~/Library/Caches that belong to browsers.
+    /// They're listed under Browser caches instead of User caches.
+    static let browserCacheNames = ["Google", "BraveSoftware", "Microsoft Edge", "Arc", "company.thebrowser.Browser", "Firefox", "com.apple.Safari"]
+
     private static var home: URL { FileManager.default.homeDirectoryForCurrentUser }
 
     // MARK: Scanning
@@ -32,7 +36,11 @@ enum Scanner {
         }
         switch category {
         case .caches:
-            return scanChildren(of: category.folders) { !developerCacheNames.contains($0.lastPathComponent) }
+            return scanChildren(of: category.folders) {
+                !developerCacheNames.contains($0.lastPathComponent) && !browserCacheNames.contains($0.lastPathComponent)
+            }
+        case .browserCaches:
+            return browserCaches(fullAccess: fullAccess)
         case .developerCaches:
             let items = category.folders
                 .filter { FileManager.default.fileExists(atPath: $0.path) }
@@ -119,6 +127,85 @@ enum Scanner {
         case let p where p.hasSuffix("pnpm/store"): "pnpm store"
         default: url.lastPathComponent
         }
+    }
+
+    // MARK: Browser caches
+
+    private struct BrowserCacheSource {
+        let name: String
+        let bundleIDs: [String]
+        /// Folders under ~/Library/Caches.
+        let caches: [String]
+        /// Chromium profile data under ~/Library/Application Support, if any.
+        let profileRoot: String?
+        var needsFullAccess = false
+    }
+
+    private static let browserSources = [
+        BrowserCacheSource(name: "Google Chrome", bundleIDs: ["com.google.Chrome"],
+                           caches: ["Google"], profileRoot: "Google/Chrome"),
+        BrowserCacheSource(name: "Brave", bundleIDs: ["com.brave.Browser"],
+                           caches: ["BraveSoftware"], profileRoot: "BraveSoftware/Brave-Browser"),
+        BrowserCacheSource(name: "Microsoft Edge", bundleIDs: ["com.microsoft.edgemac"],
+                           caches: ["Microsoft Edge"], profileRoot: "Microsoft Edge"),
+        BrowserCacheSource(name: "Arc", bundleIDs: ["company.thebrowser.Browser"],
+                           caches: ["Arc", "company.thebrowser.Browser"], profileRoot: "Arc/User Data"),
+        BrowserCacheSource(name: "Firefox", bundleIDs: ["org.mozilla.firefox"],
+                           caches: ["Firefox"], profileRoot: nil),
+        BrowserCacheSource(name: "Safari", bundleIDs: ["com.apple.Safari"],
+                           caches: ["com.apple.Safari"], profileRoot: nil, needsFullAccess: true),
+    ]
+
+    /// Cache folders kept inside each Chromium profile. Clearing these keeps
+    /// cookies, passwords, history, and sign-ins.
+    private static let chromiumProfileCaches = [
+        "Code Cache", "GPUCache", "Service Worker/CacheStorage", "Service Worker/ScriptCache",
+        "DawnGraphiteCache", "DawnWebGPUCache",
+    ]
+    private static let chromiumSharedCaches = ["GrShaderCache", "ShaderCache", "GraphiteDawnCache"]
+
+    private static func browserCaches(fullAccess: Bool) -> ScanResult {
+        let fm = FileManager.default
+        let caches = home.appending(path: "Library/Caches")
+        let support = home.appending(path: "Library/Application Support")
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        var result = ScanResult()
+
+        for source in browserSources {
+            if source.needsFullAccess && !fullAccess {
+                result.needsFullDiskAccess = true
+                continue
+            }
+            var folders = source.caches.map { caches.appending(path: $0) }
+            if let root = source.profileRoot.map({ support.appending(path: $0) }) {
+                folders += chromiumSharedCaches.map { root.appending(path: $0) }
+                let profiles = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? [])
+                    .filter { $0 == "Default" || $0.hasPrefix("Profile ") }
+                for profile in profiles {
+                    folders += chromiumProfileCaches.map { root.appending(path: "\(profile)/\($0)") }
+                }
+            }
+
+            let isOpen = source.bundleIDs.contains(where: running.contains)
+            for folder in folders where fm.fileExists(atPath: folder.path) {
+                let size = allocatedSize(of: folder)
+                guard size > 0 else { continue }
+                result.items.append(FoundItem(
+                    url: folder,
+                    size: size,
+                    name: "\(source.name): \(cacheLabel(for: folder, root: source.profileRoot.map { support.appending(path: $0) }))",
+                    note: isOpen ? "\(source.name) is open. Quit it first to clean this." : prettyPath(folder),
+                    selectedByDefault: !isOpen
+                ))
+            }
+        }
+        return result
+    }
+
+    private static func cacheLabel(for folder: URL, root: URL?) -> String {
+        guard let root, folder.path.hasPrefix(root.path + "/") else { return "Cache" }
+        return String(folder.path.dropFirst(root.path.count + 1))
+            .replacingOccurrences(of: "Default/", with: "")
     }
 
     // MARK: Walking the home folder

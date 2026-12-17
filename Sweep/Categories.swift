@@ -28,6 +28,7 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
     case deviceSupport
     case simulators
     case developerCaches
+    case browserCaches
     case videoCaches
     case mailDownloads
     case trash
@@ -56,6 +57,7 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
         case .deviceSupport: "Xcode device support"
         case .simulators: "iOS simulators (unused)"
         case .developerCaches: "Developer caches"
+        case .browserCaches: "Browser caches"
         case .videoCaches: "Video app caches"
         case .mailDownloads: "Mail attachments"
         case .trash: "Trash"
@@ -76,6 +78,7 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
         case .deviceSupport: "Debug symbols copied from connected devices"
         case .simulators: "Simulators for runtimes no longer installed"
         case .developerCaches: "npm, Homebrew, CocoaPods, Yarn, pip, and Gradle"
+        case .browserCaches: "Chrome, Brave, Edge, Arc, Firefox, and Safari. You stay signed in."
         case .videoCaches: "Premiere, After Effects, and DaVinci Resolve"
         case .mailDownloads: "Copies Mail saves when you open an attachment"
         case .trash: "~/.Trash, deleted for good"
@@ -96,6 +99,7 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
         case .deviceSupport: "cable.connector"
         case .simulators: "iphone"
         case .developerCaches: "shippingbox"
+        case .browserCaches: "globe"
         case .videoCaches: "film.stack"
         case .mailDownloads: "paperclip"
         case .trash: "trash"
@@ -127,6 +131,7 @@ enum CleanupCategory: String, CaseIterable, Identifiable, Sendable {
                 lib.appending(path: "Developer/Xcode/\($0) DeviceSupport")
             }
         case .simulators: return [lib.appending(path: "Developer/CoreSimulator/Devices")]
+        case .browserCaches: return [lib.appending(path: "Caches")]
         case .developerCaches:
             return Scanner.developerCacheNames.map { lib.appending(path: "Caches/\($0)") } + [
                 home.appending(path: ".npm/_cacache"),
@@ -155,6 +160,8 @@ struct FoundItem: Sendable, Identifiable, Hashable {
     let size: Int64
     var name: String? = nil
     var note: String? = nil
+    /// In a safe category, whether this item starts checked.
+    var selectedByDefault = true
 
     var id: URL { url }
     var displayName: String { name ?? url.lastPathComponent }

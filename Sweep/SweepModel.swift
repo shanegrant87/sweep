@@ -106,7 +106,7 @@ final class SweepModel {
                 result.items.removeAll { removed.contains($0.url) }
                 results[category] = result
                 if category.selectedByDefault {
-                    selected.formUnion(result.items.map(\.url))
+                    selected.formUnion(result.items.filter(\.selectedByDefault).map(\.url))
                 }
             }
         }
